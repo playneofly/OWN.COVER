@@ -153,7 +153,7 @@ function App() {
         const idSet = new Set(loadedPeople.map(p => p.id));
         const loadedLinks: [string, string][] = (networkData.edges || [])
           .filter((edge: any) => idSet.has(String(edge.source_person_id)) && idSet.has(String(edge.target_person_id)))
-          .map((edge: any) => [String(edge.source_person_id), String(edge.target_person_id)]);
+          .map((edge: any) => [String(edge.source_person_id), String(edge.target_person_id)] as [string, string]);
         const loadedEvents: ActivityRecord[] = (activityData.activities || []).map((a: any) => ({
           id: String(a.id),
           actor_label: a.actor_label,
