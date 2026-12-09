@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from "react";
+import AdminPanel from "./AdminPanel";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bell, ChevronDown, ChevronLeft,
   ChevronRight, CircleHelp, Command, Compass, Download, Globe2, LayoutDashboard,
@@ -206,6 +207,25 @@ function App() {
     if (drag) setOffset({ x: e.clientX - drag.x, y: e.clientY - drag.y });
   }
 
+  function applyAdminWorkspace(data: {people:any[];groups:any[];connections:any[]}) {
+    const palette = ["#56d6a5", "#8ab8ff", "#c5a5ff", "#f0bf72", "#f08caa", "#77d5df"];
+    const loadedPeople: PersonRecord[] = data.people.map((p, i) => ({
+      id: String(p.id), name: p.display_name || "Unnamed", role: p.role || "Member",
+      group: data.groups.find(g => g.id === p.group_id)?.name || "Unassigned",
+      groupId: p.group_id || null, status: p.status || "active",
+      x: data.people.length === 1 ? 50 : 50 + 34 * Math.cos((2 * Math.PI * i) / Math.max(data.people.length, 1)),
+      y: data.people.length === 1 ? 48 : 48 + 34 * Math.sin((2 * Math.PI * i) / Math.max(data.people.length, 1)),
+      color: palette[i % palette.length], relation: p.relationship_type || "—",
+      joined: p.created_at || "—", avatarUrl: p.avatar_url || null
+    }));
+    const counts = new Map<string, number>();
+    loadedPeople.forEach(p => { if (p.groupId) counts.set(p.groupId, (counts.get(p.groupId) || 0) + 1); });
+    setPeople(loadedPeople);
+    setGroups(data.groups.map(g => ({...g, people_count: counts.get(g.id) || 0})));
+    setLinks(data.connections.map(c => [String(c.source_person_id), String(c.target_person_id)] as [string,string]));
+    setSummary({people: loadedPeople.length, groups: data.groups.length, connections: data.connections.length});
+  }
+
   return (
     <div className={rtl ? "app-shell rtl" : "app-shell"} dir={rtl ? "rtl" : "ltr"}>
       <aside className={"sidebar " + (sidebarOpen ? "mobile-open " : "") + (collapsed ? "collapsed" : "")}>
@@ -288,6 +308,7 @@ function App() {
           </section>}
           {page === "people" && <section className="page-section">
             <PageHeading eyebrow="PERSONNEL DIRECTORY" title={t.allPersonnel} subtitle={t.noPeopleHint}/>
+            <AdminPanel lang={lang} onWorkspace={applyAdminWorkspace}/>
             <div className="list-toolbar"><div className="map-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.searchPlaceholder}/></div><button className="secondary-button"><SlidersHorizontal size={16}/>{t.filter}</button><button className="primary-button" onClick={()=>window.alert(t.comingSoon)}><Plus size={16}/>{t.addPerson}</button></div>
             {filteredPeople.length ? <div className="people-grid">{filteredPeople.map(p=><button className="person-card" key={p.id} onClick={()=>{setSelected(p.id);setPage("network");}}><div className="person-card-top"><div className="person-avatar" style={{"--node-color":p.color} as CSSProperties & { "--node-color": string }}>{p.name.split(" ").map(n=>n[0]).join("")}</div><span className={"status-tag " + p.status}><i/>{p.status}</span><MoreHorizontal size={17}/></div><h3>{p.name}</h3><p>{p.role}</p><div className="person-card-foot"><span><Layers3 size={13}/>{p.group}</span><ChevronRight size={15}/></div></button>)}</div> : <EmptyState t={t} />}
           </section>}
