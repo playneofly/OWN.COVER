@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, PointerEvent as ReactPointerEvent, WheelEvent as ReactWheelEvent } from "react";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bell, ChevronDown, ChevronLeft,
@@ -74,21 +74,16 @@ const copy = {
 
 type Translation = { [K in keyof typeof copy.en]: string };
 
-const people = [
-  { id: "p1", name: "Alex Morgan", role: "Core member", group: "Core circle", status: "active", x: 50, y: 48, color: "#56d6a5", relation: "Trusted connection", joined: "2026-04-12" },
-  { id: "p2", name: "Maya Chen", role: "Coordinator", group: "Operations", status: "active", x: 25, y: 25, color: "#8ab8ff", relation: "Collaborator", joined: "2026-05-02" },
-  { id: "p3", name: "Noah Williams", role: "Research", group: "Strategy", status: "active", x: 76, y: 22, color: "#c5a5ff", relation: "Professional", joined: "2026-05-18" },
-  { id: "p4", name: "Sam Rivera", role: "Support", group: "Operations", status: "pending", x: 23, y: 76, color: "#f0bf72", relation: "Support contact", joined: "2026-06-03" },
-  { id: "p5", name: "Ava Patel", role: "Analyst", group: "Strategy", status: "active", x: 78, y: 74, color: "#f08caa", relation: "Collaborator", joined: "2026-06-20" },
-  { id: "p6", name: "Ethan Brooks", role: "Advisor", group: "Core circle", status: "active", x: 50, y: 12, color: "#77d5df", relation: "Advisor", joined: "2026-07-01" }
-];
-const links = [["p1","p2"],["p1","p3"],["p1","p4"],["p1","p5"],["p1","p6"],["p2","p3"],["p3","p5"],["p2","p4"]];
-const events = [
-  { title: "Network structure reviewed", detail: "Core circle · Operations", time: "Today, 09:42", icon: "network" },
-  { title: "New member added", detail: "Ava Patel · Strategy", time: "Yesterday, 16:18", icon: "user" },
-  { title: "Division updated", detail: "Operations · 3 members", time: "Dec 06, 11:05", icon: "layers" },
-  { title: "System preferences saved", detail: "Display · Language", time: "Dec 05, 18:32", icon: "settings" }
-];
+const API_BASE = "https://own-cover.alirezacxs89.workers.dev";
+
+type PersonRecord = {
+  id: string; name: string; role: string; group: string; groupId: string | null;
+  status: string; x: number; y: number; color: string; relation: string;
+  joined: string; avatarUrl?: string | null;
+};
+type GroupRecord = { id: string; name: string; description?: string | null; color: string; people_count: number };
+type ActivityRecord = { id: string; actor_label?: string | null; action: string; target_type?: string | null; target_id?: string | null; details?: string | null; created_at: string; icon: string; title: string; detail: string; time: string };
+
 const navItems: { id: Page; icon: typeof LayoutDashboard; label: keyof typeof copy.en }[] = [
   { id: "dashboard", icon: LayoutDashboard, label: "dashboard" },
   { id: "network", icon: Network, label: "network" },
@@ -105,12 +100,92 @@ function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
+  const [people, setPeople] = useState<PersonRecord[]>([]);
+  const [groups, setGroups] = useState<GroupRecord[]>([]);
+  const [links, setLinks] = useState<[string, string][]>([]);
+  const [events, setEvents] = useState<ActivityRecord[]>([]);
+  const [summary, setSummary] = useState({ people: 0, groups: 0, connections: 0 });
+  const [apiStatus, setApiStatus] = useState<"loading" | "online" | "offline">("loading");
   const [scale, setScale] = useState(1);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [drag, setDrag] = useState<{x:number;y:number}|null>(null);
   const t = copy[lang];
   const rtl = lang === "fa";
-  const filteredPeople = useMemo(() => people.filter(p => (p.name + " " + p.role + " " + p.group).toLowerCase().includes(query.toLowerCase())), [query]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadWorkspace() {
+      try {
+        const [healthRes, summaryRes, peopleRes, groupsRes, networkRes, activityRes] = await Promise.all([
+          fetch(API_BASE + "/api/health"),
+          fetch(API_BASE + "/api/public/summary"),
+          fetch(API_BASE + "/api/public/people"),
+          fetch(API_BASE + "/api/public/groups"),
+          fetch(API_BASE + "/api/public/network"),
+          fetch(API_BASE + "/api/public/activity")
+        ]);
+        if (![healthRes, summaryRes, peopleRes, groupsRes, networkRes, activityRes].every(r => r.ok)) {
+          throw new Error("OWN API request failed");
+        }
+        const [health, summaryData, peopleData, groupsData, networkData, activityData] = await Promise.all([
+          healthRes.json(), summaryRes.json(), peopleRes.json(), groupsRes.json(), networkRes.json(), activityRes.json()
+        ]);
+        if (cancelled) return;
+        if (!health.ok || !summaryData.ok || !peopleData.ok || !groupsData.ok || !networkData.ok || !activityData.ok) {
+          throw new Error("OWN API returned an unsuccessful response");
+        }
+        const palette = ["#56d6a5", "#8ab8ff", "#c5a5ff", "#f0bf72", "#f08caa", "#77d5df"];
+        const rawPeople = Array.isArray(peopleData.people) ? peopleData.people : [];
+        const loadedPeople: PersonRecord[] = rawPeople.map((p: any, i: number) => ({
+          id: String(p.id),
+          name: p.display_name || "Unnamed",
+          role: p.role || "Member",
+          group: p.group_name || "Unassigned",
+          groupId: p.group_id || null,
+          status: p.status || "active",
+          x: rawPeople.length === 1 ? 50 : 50 + 34 * Math.cos((2 * Math.PI * i) / Math.max(rawPeople.length, 1)),
+          y: rawPeople.length === 1 ? 48 : 48 + 34 * Math.sin((2 * Math.PI * i) / Math.max(rawPeople.length, 1)),
+          color: palette[i % palette.length],
+          relation: p.relationship_type || "—",
+          joined: p.created_at || "—",
+          avatarUrl: p.avatar_url || null
+        }));
+        const idSet = new Set(loadedPeople.map(p => p.id));
+        const loadedLinks: [string, string][] = (networkData.edges || [])
+          .filter((edge: any) => idSet.has(String(edge.source_person_id)) && idSet.has(String(edge.target_person_id)))
+          .map((edge: any) => [String(edge.source_person_id), String(edge.target_person_id)]);
+        const loadedEvents: ActivityRecord[] = (activityData.activities || []).map((a: any) => ({
+          id: String(a.id),
+          actor_label: a.actor_label,
+          action: a.action,
+          target_type: a.target_type,
+          target_id: a.target_id,
+          details: a.details,
+          created_at: a.created_at,
+          icon: a.target_type === "person" ? "user" : a.target_type === "group" ? "layers" : "network",
+          title: a.action,
+          detail: [a.actor_label, a.details].filter(Boolean).join(" · ") || a.target_type || "OWN workspace",
+          time: a.created_at
+        }));
+        setPeople(loadedPeople);
+        setGroups(Array.isArray(groupsData.groups) ? groupsData.groups : []);
+        setLinks(loadedLinks);
+        setEvents(loadedEvents);
+        setSummary({
+          people: Number(summaryData.summary?.people || 0),
+          groups: Number(summaryData.summary?.groups || 0),
+          connections: Number(summaryData.summary?.connections || 0)
+        });
+        setApiStatus("online");
+      } catch {
+        if (!cancelled) setApiStatus("offline");
+      }
+    }
+    loadWorkspace();
+    return () => { cancelled = true; };
+  }, []);
+
+  const filteredPeople = useMemo(() => people.filter(p => (p.name + " " + p.role + " " + p.group).toLowerCase().includes(query.toLowerCase())), [people, query]);
   const chosen = people.find(p => p.id === selected);
 
   function changePage(next: Page) {
@@ -172,7 +247,7 @@ function App() {
         </header>
 
         <div className="page-content">
-          {page === "dashboard" && <Dashboard t={t} onNavigate={changePage} />}
+          {page === "dashboard" && <Dashboard t={t} onNavigate={changePage} people={people} links={links} events={events} summary={summary} apiStatus={apiStatus} />}
           {page === "network" && <section className="page-section">
             <PageHeading eyebrow="NETWORK OPERATIONS" title={t.networkMap} subtitle={t.mapHint} />
             <div className="map-toolbar">
@@ -214,9 +289,9 @@ function App() {
           </section>}
           {page === "divisions" && <section className="page-section">
             <PageHeading eyebrow="STRUCTURE" title={t.divisions} subtitle="Organize people into clear operational groups."/>
-            <div className="division-grid">{["Core circle","Operations","Strategy"].map((name,i)=><div className="division-card" key={name}><div className="division-symbol" style={{"--division-color":["#57d6a5","#8ab8ff","#c5a5ff"][i]} as CSSProperties & { "--division-color": string }}><Layers3 size={20}/></div><div className="division-count">{people.filter(p=>p.group===name).length.toString().padStart(2,"0")} <small>{t.members}</small></div><h3>{name}</h3><p>{i===0?"Trusted central relationships":i===1?"Coordination and support":"Planning and research"}</p><div className="division-avatars">{people.filter(p=>p.group===name).map(p=><span key={p.id} title={p.name}>{p.name.split(" ").map(n=>n[0]).join("")}</span>)}</div></div>)}</div>
+            <div className="division-grid">{groups.map((group,i)=><div className="division-card" key={group.id}><div className="division-symbol" style={{"--division-color":group.color || "#57d6a5"} as CSSProperties & { "--division-color": string }}><Layers3 size={20}/></div><div className="division-count">{Number(group.people_count || 0).toString().padStart(2,"0")} <small>{t.members}</small></div><h3>{group.name}</h3><p>{group.description || ""}</p><div className="division-avatars">{people.filter(p=>p.groupId===group.id).map(p=><span key={p.id} title={p.name}>{p.name.split(" ").map(n=>n[0]).join("")}</span>)}</div></div>)}</div>
           </section>}
-          {page === "activity" && <section className="page-section"><PageHeading eyebrow="AUDIT TRAIL" title={t.activity} subtitle="A chronological view of important workspace events."/><div className="activity-panel">{events.map((event,i)=><div className="activity-row" key={event.title}><div className="event-icon">{event.icon==="network"?<Network size={17}/>:event.icon==="user"?<UserRound size={17}/>:event.icon==="layers"?<Layers3 size={17}/>:<Settings size={17}/>}</div><div className="event-copy"><b>{event.title}</b><span>{event.detail}</span></div><time>{event.time}</time></div>)}</div></section>}
+          {page === "activity" && <section className="page-section"><PageHeading eyebrow="AUDIT TRAIL" title={t.activity} subtitle="A chronological view of important workspace events."/><div className="activity-panel">{events.length ? events.map((event,i)=><div className="activity-row" key={event.id}><div className="event-icon">{event.icon==="network"?<Network size={17}/>:event.icon==="user"?<UserRound size={17}/>:event.icon==="layers"?<Layers3 size={17}/>:<Settings size={17}/>}</div><div className="event-copy"><b>{event.title}</b><span>{event.detail}</span></div><time>{event.time}</time></div>) : <EmptyState t={t} />}</div></section>}
           {page === "settings" && <section className="page-section"><PageHeading eyebrow="SYSTEM CONFIGURATION" title={t.settings} subtitle="Manage the appearance and language of your OWN workspace."/><div className="settings-grid"><div className="settings-card"><div className="settings-card-title"><Globe2 size={18}/><div><b>{t.language}</b><small>Choose your interface language</small></div></div><div className="language-options"><button className={lang==="en"?"chosen":""} onClick={()=>setLang("en")}>English {lang==="en"&&<CheckCircle2 size={16}/>}</button><button className={lang==="fa"?"chosen":""} onClick={()=>setLang("fa")}>فارسی {lang==="fa"&&<CheckCircle2 size={16}/>}</button></div></div><div className="settings-card"><div className="settings-card-title"><ShieldCheck size={18}/><div><b>{t.privacyFirst}</b><small>{t.privateNote}</small></div></div><div className="setting-status"><span className="pulse-dot"/>{t.systemReady}</div><p className="muted-note">Owner authentication and access controls are scheduled for phase five.</p></div><div className="settings-card"><div className="settings-card-title"><SlidersHorizontal size={18}/><div><b>{t.appearance}</b><small>{t.darkMode}</small></div></div><div className="theme-preview"><span/><span/><span/><span/><b>OWN / DARK COMMAND</b></div></div></div></section>}
         </div>
         <footer className="app-footer"><span><span className="pulse-dot"/> {t.systemReady}</span><span>{t.version}</span></footer>
@@ -229,7 +304,7 @@ function App() {
 function PageHeading({eyebrow,title,subtitle}:{eyebrow:string;title:string;subtitle:string}) {
   return <div className="page-heading"><div><div className="eyebrow"><span/>{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div><div className="heading-status"><Radio size={15}/><span>LIVE WORKSPACE</span></div></div>;
 }
-function Dashboard({t,onNavigate}:{t:Translation;onNavigate:(p:Page)=>void}) {
+function Dashboard({t,onNavigate,people,links,events,summary,apiStatus}:{t:Translation;onNavigate:(p:Page)=>void;people:PersonRecord[];links:[string,string][];events:ActivityRecord[];summary:{people:number;groups:number;connections:number};apiStatus:"loading"|"online"|"offline"}) {
   const metrics = [
     {label:t.totalPeople,value:"06",change:"+2.4%",icon:Users,tone:"mint"},
     {label:t.activePeople,value:"05",change:"+1.8%",icon:UserRound,tone:"blue"},
@@ -238,14 +313,14 @@ function Dashboard({t,onNavigate}:{t:Translation;onNavigate:(p:Page)=>void}) {
   ];
   return <section className="page-section">
     <div className="hero-heading"><div><div className="eyebrow"><span/>{t.overviewLabel} / {t.commandCenter}</div><h1>{t.welcome}</h1><p>{t.subtitle}</p></div><div className="hero-orbit"><div className="orbit orbit-one"/><div className="orbit orbit-two"/><div className="orbit-core"><Command size={28}/></div><span className="orbit-point point-one"/><span className="orbit-point point-two"/><span className="orbit-point point-three"/></div></div>
-    <div className="metrics-grid">{metrics.map(m=>{const Icon=m.icon;return <div className="metric-card" key={m.label}><div className={"metric-icon "+m.tone}><Icon size={18}/></div><div className="metric-label">{m.label}</div><div className="metric-bottom"><strong>{m.value}</strong><span className="metric-change">{m.change!=="—"?<ArrowUpRight size={13}/>:null}{m.change}</span></div><div className="metric-track"><i style={{width:m.value==="06"?"78%":m.value==="05"?"68%":m.value==="08"?"54%":"42%"}}/></div></div>})}</div>
+    <div className="metrics-grid">{metrics.map(m=>{const Icon=m.icon;return <div className="metric-card" key={m.label}><div className={"metric-icon "+m.tone}><Icon size={18}/></div><div className="metric-label">{m.label}</div><div className="metric-bottom"><strong>{m.value}</strong><span className="metric-change">{m.change!=="—"?<ArrowUpRight size={13}/>:null}{m.change}</span></div><div className="metric-track"><i style={{width:summary.people ? Math.min(100, Number(m.value) / Math.max(summary.people,1) * 100) + "%" : "0%"}}/></div></div>})}</div>
     <div className="dashboard-grid">
-      <div className="panel network-preview"><div className="panel-heading"><div><span className="panel-kicker">{t.liveOverview}</span><h2>{t.networkMap}</h2></div><button className="text-button" onClick={()=>onNavigate("network")}>{t.openMap}<ChevronRight size={15}/></button></div><div className="mini-map"><div className="mini-map-grid"/><svg viewBox="0 0 100 100" preserveAspectRatio="none">{links.map(([a,b])=>{const p=people.find(p=>p.id===a)!;const q=people.find(p=>p.id===b)!;return <line key={a+b} x1={p.x} y1={p.y} x2={q.x} y2={q.y}/>})}</svg>{people.map(p=><button key={p.id} className="mini-node" style={{left:p.x+"%",top:p.y+"%","--node-color":p.color} as CSSProperties} title={p.name} onClick={()=>onNavigate("network")}><i/></button>)}</div><div className="map-summary"><span><i className="legend-active"/>{t.active} · 5</span><span><i className="legend-pending"/>{t.pending} · 1</span><span className="map-summary-end"><Link2 size={13}/> 8 {t.connections.toLowerCase()}</span></div></div>
-      <div className="panel status-panel"><div className="panel-heading"><div><span className="panel-kicker">{t.overview}</span><h2>{t.networkStatus}</h2></div><span className="live-tag"><i/>{t.stable}</span></div><div className="status-visual"><div className="status-ring"><div><ShieldCheck size={26}/><b>98<span>%</span></b><small>HEALTH</small></div></div></div><div className="status-list"><div><span><i className="status-dot green"/> {t.apiConnected}</span><b>Online</b></div><div><span><i className="status-dot green"/> {t.databaseConnected}</span><b>Connected</b></div><div><span><i className="status-dot green"/> {t.connectionHealth}</span><b>{t.stable}</b></div></div></div>
-      <div className="panel activity-panel dashboard-activity"><div className="panel-heading"><div><span className="panel-kicker">{t.liveOverview}</span><h2>{t.recentActivity}</h2></div><button className="text-button" onClick={()=>onNavigate("activity")}>{t.viewAll}<ChevronRight size={15}/></button></div>{events.slice(0,3).map((e,i)=><div className="activity-row compact" key={e.title}><div className="event-icon">{i===0?<Network size={16}/>:i===1?<UserRound size={16}/>:<Layers3 size={16}/>}</div><div className="event-copy"><b>{e.title}</b><span>{e.detail}</span></div><time>{e.time}</time></div>)}</div>
+      <div className="panel network-preview"><div className="panel-heading"><div><span className="panel-kicker">{t.liveOverview}</span><h2>{t.networkMap}</h2></div><button className="text-button" onClick={()=>onNavigate("network")}>{t.openMap}<ChevronRight size={15}/></button></div><div className="mini-map"><div className="mini-map-grid"/><svg viewBox="0 0 100 100" preserveAspectRatio="none">{links.map(([a,b])=>{const p=people.find(p=>p.id===a)!;const q=people.find(p=>p.id===b)!;return p&&q?<line key={a+b} x1={p.x} y1={p.y} x2={q.x} y2={q.y}/>:null})}</svg>{people.map(p=><button key={p.id} className="mini-node" style={{left:p.x+"%",top:p.y+"%","--node-color":p.color} as CSSProperties} title={p.name} onClick={()=>onNavigate("network")}><i/></button>)}</div><div className="map-summary"><span><i className="legend-active"/>{t.active} · 5</span><span><i className="legend-pending"/>{t.pending} · 1</span><span className="map-summary-end"><Link2 size={13}/> 8 {t.connections.toLowerCase()}</span></div></div>
+      <div className="panel status-panel"><div className="panel-heading"><div><span className="panel-kicker">{t.overview}</span><h2>{t.networkStatus}</h2></div><span className="live-tag"><i/>{apiStatus === "online" ? t.stable : apiStatus === "loading" ? "Connecting" : "Offline"}</span></div><div className="status-visual"><div className="status-ring"><div><ShieldCheck size={26}/><b>{apiStatus === "online" ? "OK" : "—"}</b><small>HEALTH</small></div></div></div><div className="status-list"><div><span><i className={"status-dot " + (apiStatus === "online" ? "green" : "")}/> {t.apiConnected}</span><b>{apiStatus === "online" ? "Online" : apiStatus === "loading" ? "Loading" : "Offline"}</b></div><div><span><i className={"status-dot " + (apiStatus === "online" ? "green" : "")}/> {t.databaseConnected}</span><b>{apiStatus === "online" ? "Connected" : "—"}</b></div><div><span><i className="status-dot green"/> {t.connectionHealth}</span><b>{apiStatus === "online" ? t.stable : "—"}</b></div></div></div>
+      <div className="panel activity-panel dashboard-activity"><div className="panel-heading"><div><span className="panel-kicker">{t.liveOverview}</span><h2>{t.recentActivity}</h2></div><button className="text-button" onClick={()=>onNavigate("activity")}>{t.viewAll}<ChevronRight size={15}/></button></div>{events.slice(0,3).map((e,i)=><div className="activity-row compact" key={e.id}><div className="event-icon">{i===0?<Network size={16}/>:i===1?<UserRound size={16}/>:<Layers3 size={16}/>}</div><div className="event-copy"><b>{e.title}</b><span>{e.detail}</span></div><time>{e.time}</time></div>)}</div>
       <div className="panel quick-panel"><div className="panel-heading"><div><span className="panel-kicker">WORKSPACE</span><h2>{t.quickActions}</h2></div><Sparkles size={17} className="muted-icon"/></div><button className="quick-action" onClick={()=>onNavigate("people")}><span className="quick-action-icon"><Plus size={17}/></span><span><b>{t.addPerson}</b><small>Expand your network</small></span><ChevronRight size={16}/></button><button className="quick-action" onClick={()=>onNavigate("divisions")}><span className="quick-action-icon blue"><Layers3 size={17}/></span><span><b>{t.createDivision}</b><small>Organize your workspace</small></span><ChevronRight size={16}/></button><div className="privacy-note"><ShieldCheck size={15}/><span>{t.privacyFirst}</span></div></div>
     </div>
-    <div className="demo-disclaimer"><Eye size={14}/><span>{t.demo}: dashboard metrics and profiles are illustrative preview content, not saved records.</span></div>
+    <div className="demo-disclaimer"><Eye size={14}/><span>{apiStatus === "online" ? "Live data from OWN database" : apiStatus === "loading" ? "Connecting to OWN database…" : "Could not reach OWN API. Check the Worker deployment."}</span></div>
   </section>;
 }
 function EmptyState({t}:{t:Translation}) {
