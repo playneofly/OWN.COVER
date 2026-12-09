@@ -309,7 +309,7 @@ function App() {
           {page === "people" && <section className="page-section">
             <PageHeading eyebrow="PERSONNEL DIRECTORY" title={t.allPersonnel} subtitle={t.noPeopleHint}/>
             <AdminPanel lang={lang} onWorkspace={applyAdminWorkspace}/>
-            <div className="list-toolbar"><div className="map-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.searchPlaceholder}/></div><button className="secondary-button"><SlidersHorizontal size={16}/>{t.filter}</button><button className="primary-button" onClick={()=>window.alert(t.comingSoon)}><Plus size={16}/>{t.addPerson}</button></div>
+            <div className="list-toolbar"><div className="map-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.searchPlaceholder}/></div></div>
             {filteredPeople.length ? <div className="people-grid">{filteredPeople.map(p=><button className="person-card" key={p.id} onClick={()=>{setSelected(p.id);setPage("network");}}><div className="person-card-top"><div className="person-avatar" style={{"--node-color":p.color} as CSSProperties & { "--node-color": string }}>{p.name.split(" ").map(n=>n[0]).join("")}</div><span className={"status-tag " + p.status}><i/>{p.status}</span><MoreHorizontal size={17}/></div><h3>{p.name}</h3><p>{p.role}</p><div className="person-card-foot"><span><Layers3 size={13}/>{p.group}</span><ChevronRight size={15}/></div></button>)}</div> : <EmptyState t={t} />}
           </section>}
           {page === "divisions" && <section className="page-section">
