@@ -5,7 +5,7 @@ const txt=(v,n=160)=>v==null?null:String(v).trim().slice(0,n)||null;
 const color=v=>/^#[0-9a-fA-F]{6}$/.test(txt(v,7)||"")?txt(v,7):"#10B981";
 const avatar=v=>{const s=txt(v,500);if(!s)return null;try{const u=new URL(s);return ["https:","http:"].includes(u.protocol)?u.href:null}catch{return null}};
 async function body(r){try{const b=await r.json();return b&&typeof b==="object"&&!Array.isArray(b)?b:null}catch{return null}}
-function owner(r,e){const a=e.OWN_ADMIN_TOKEN||"",h=r.headers.get("authorization")||"",b=h.startsWith("Bearer ")?h.slice(7):"";if(a.length<32||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
+function owner(r,e){const a=e.OWN_ADMIN_TOKEN||"",h=r.headers.get("authorization")||"",b=h.startsWith("Bearer ")?h.slice(7):"";if(!a||!b||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
 async function log(e,action,type,target,details){await e.DB.prepare("INSERT INTO activity_log (id,actor_label,action,target_type,target_id,details,is_public) VALUES (?,'OWN Owner',?,?,?,?,0)").bind(id(),action,type,target,details||null).run()}
 export default {async fetch(r,e){
  if(r.method==="OPTIONS")return new Response(null,{status:204,headers:H});
@@ -14,7 +14,7 @@ export default {async fetch(r,e){
  try{
   if(p==="/"||p==="/api/health"){if(r.method!=="GET")return out({ok:false,error:"Method not allowed"},405);await e.DB.prepare("SELECT 1").first();return out({ok:true,service:"OWN API",database:"connected",version:"0.2.0"})}
   if(p.startsWith("/api/admin/")){
-   if(p==="/api/admin/auth"&&r.method==="POST"){if(!e.OWN_ADMIN_TOKEN||e.OWN_ADMIN_TOKEN.length<32)return out({ok:false,error:"Owner secret is not configured in the Worker"},503);return owner(r,e)?out({ok:true,owner:true}):out({ok:false,error:"Invalid owner token"},401)}
+   if(p==="/api/admin/auth"&&r.method==="POST"){if(!e.OWN_ADMIN_TOKEN)return out({ok:false,error:"Owner secret is not configured in the Worker"},503);return owner(r,e)?out({ok:true,owner:true}):out({ok:false,error:"Invalid owner token"},401)}
    if(!owner(r,e))return out({ok:false,error:e.OWN_ADMIN_TOKEN?"Owner authentication required":"Owner secret is not configured in the Worker"},e.OWN_ADMIN_TOKEN?401:503);
    if(p==="/api/admin/workspace"&&r.method==="GET"){
     const [a,b,c]=await Promise.all([
