@@ -259,13 +259,17 @@ function App() {
                 <div className="map-grid"/>
                 <div className="map-transform" style={{transform: "translate(" + offset.x + "px," + offset.y + "px) scale(" + scale + ")"}}>
                   <svg className="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
+                    {filteredPeople.map(p => <line key={"owner-" + p.id} x1="50" y1="50" x2={p.x} y2={p.y} className="map-line owner-link"/> )}
                     {links.map(([a,b]) => {
-                      const p1 = people.find(p => p.id === a)!; const p2 = people.find(p => p.id === b)!;
+                      const p1 = people.find(p => p.id === a); const p2 = people.find(p => p.id === b);
                       return p1 && p2 ? <line key={a+b} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} className="map-line"/> : null;
                     })}
                   </svg>
+                  <div className="owner-map-node" style={{left:"50%",top:"50%"}}>
+                    <span className="owner-map-halo"/><span className="owner-map-avatar">O</span><span className="owner-map-label">YOU · OWNER</span>
+                  </div>
                   {filteredPeople.map(p => <button key={p.id} className={"map-node " + (selected === p.id ? "selected" : "")} style={{left: p.x + "%",top: p.y + "%", "--node-color":p.color} as CSSProperties} onClick={() => setSelected(p.id)}>
-                    <span className="node-halo"/><span className="node-avatar">{p.name.split(" ").map(n => n[0]).join("")}</span><span className="node-label">{p.name.split(" ")[0]}</span><i className={"node-status " + p.status}/>
+                    <span className="node-halo"/><span className="node-avatar">{p.avatarUrl ? <img src={p.avatarUrl} alt={p.name}/> : p.name.split(" ").map(n => n[0]).join("")}</span><span className="node-label">{p.name.split(" ")[0]}</span><i className={"node-status " + p.status}/>
                   </button>)}
                 </div>
                 <div className="map-legend"><span><i className="legend-active"/> {t.active}</span><span><i className="legend-pending"/> {t.pending}</span></div>
@@ -274,7 +278,7 @@ function App() {
               <aside className="map-inspector">
                 <div className="inspector-head"><span>{t.selected}</span><MoreHorizontal size={17}/></div>
                 {chosen ? <div className="selected-profile">
-                  <div className="large-avatar" style={{"--node-color":chosen.color} as CSSProperties & { "--node-color": string }}>{chosen.name.split(" ").map(n=>n[0]).join("")}</div>
+                  <div className="large-avatar" style={{"--node-color":chosen.color} as CSSProperties & { "--node-color": string }}>{chosen.avatarUrl ? <img src={chosen.avatarUrl} alt={chosen.name}/> : chosen.name.split(" ").map(n=>n[0]).join("")}</div>
                   <h3>{chosen.name}</h3><p>{chosen.role}</p>
                   <span className={"status-tag " + chosen.status}><i/>{chosen.status === "active" ? t.active : t.pending}</span>
                   <div className="profile-details"><div><small>{t.group}</small><b>{chosen.group}</b></div><div><small>{t.relationship}</small><b>{chosen.relation}</b></div><div><small>{t.joined}</small><b>{chosen.joined}</b></div></div>
