@@ -3,7 +3,7 @@ const out=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:H
 const id=()=>crypto.randomUUID();
 const txt=(v,n=160)=>v==null?null:String(v).trim().slice(0,n)||null;
 const color=v=>/^#[0-9a-fA-F]{6}$/.test(txt(v,7)||"")?txt(v,7):"#10B981";
-const avatar=v=>{const s=txt(v,500);if(!s)return null;try{const u=new URL(s);return ["https:","http:"].includes(u.protocol)?u.href:null}catch{return null}};
+const avatar=v=>{if(typeof v!=="string")return null;const s=v.trim();if(!s)return null;if(s.length<=180000&&/^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s))return s;if(s.length>2000)return null;try{const u=new URL(s);return ["https:","http:"].includes(u.protocol)?u.href:null}catch{return null}};
 async function body(r){try{const b=await r.json();return b&&typeof b==="object"&&!Array.isArray(b)?b:null}catch{return null}}
 function owner(r,e){const a=e.OWN_ADMIN_TOKEN||"",h=r.headers.get("authorization")||"",b=h.startsWith("Bearer ")?h.slice(7):"";if(!a||!b||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0}
 async function log(e,action,type,target,details){await e.DB.prepare("INSERT INTO activity_log (id,actor_label,action,target_type,target_id,details,is_public) VALUES (?,'OWN Owner',?,?,?,?,0)").bind(id(),action,type,target,details||null).run()}
