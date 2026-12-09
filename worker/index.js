@@ -35,7 +35,7 @@ export default {
     }
 
     const url = new URL(request.url);
-    const path = url.pathname.replace(/\\/+$/, "") || "/";
+    const path = url.pathname.replace(/\/+$/, "") || "/";
 
     try {
       if (path === "/" || path === "/api/health") {
