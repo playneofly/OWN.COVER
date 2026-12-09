@@ -95,8 +95,8 @@ const navItems: { id: Page; icon: typeof LayoutDashboard; label: keyof typeof co
 ];
 
 function App() {
-  const [lang, setLang] = useState<Lang>("en");
-  const [page, setPage] = useState<Page>("dashboard");
+  const [lang, setLang] = useState<Lang>(()=>{try{return localStorage.getItem("own.lang")==="fa"?"fa":"en";}catch{return "en";}});
+  const [page, setPage] = useState<Page>(()=>{try{const p=localStorage.getItem("own.page");return p&&["dashboard","network","people","divisions","activity","settings"].includes(p)?p as Page:"dashboard";}catch{return "dashboard";}});
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [query, setQuery] = useState("");
@@ -112,6 +112,8 @@ function App() {
   const [drag, setDrag] = useState<{x:number;y:number}|null>(null);
   const t = copy[lang];
   const rtl = lang === "fa";
+
+  useEffect(()=>{try{localStorage.setItem("own.lang",lang);localStorage.setItem("own.page",page);}catch{}},[lang,page]);
 
   useEffect(() => {
     let cancelled = false;
@@ -267,6 +269,7 @@ function App() {
         </header>
 
         <div className="page-content">
+          <div hidden={page !== "people"}><PageHeading eyebrow="PERSONNEL DIRECTORY" title={t.allPersonnel} subtitle={t.noPeopleHint}/><AdminPanel lang={lang} onWorkspace={applyAdminWorkspace}/></div>
           {page === "dashboard" && <Dashboard t={t} onNavigate={changePage} people={people} links={links} events={events} summary={summary} apiStatus={apiStatus} />}
           {page === "network" && <section className="page-section">
             <PageHeading eyebrow="NETWORK OPERATIONS" title={t.networkMap} subtitle={t.mapHint} />
@@ -307,8 +310,6 @@ function App() {
             </div>
           </section>}
           {page === "people" && <section className="page-section">
-            <PageHeading eyebrow="PERSONNEL DIRECTORY" title={t.allPersonnel} subtitle={t.noPeopleHint}/>
-            <AdminPanel lang={lang} onWorkspace={applyAdminWorkspace}/>
             <div className="list-toolbar"><div className="map-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.searchPlaceholder}/></div></div>
             {filteredPeople.length ? <div className="people-grid">{filteredPeople.map(p=><button className="person-card" key={p.id} onClick={()=>{setSelected(p.id);setPage("network");}}><div className="person-card-top"><div className="person-avatar" style={{"--node-color":p.color} as CSSProperties & { "--node-color": string }}>{p.avatarUrl ? <img src={p.avatarUrl} alt={p.name} loading="lazy" decoding="async"/> : p.name.split(" ").map(n=>n[0]).join("")}</div><span className={"status-tag " + p.status}><i/>{p.status}</span><MoreHorizontal size={17}/></div><h3>{p.name}</h3><p>{p.role}</p><div className="person-card-foot"><span><Layers3 size={13}/>{p.group}</span><ChevronRight size={15}/></div></button>)}</div> : <EmptyState t={t} />}
           </section>}
