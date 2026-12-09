@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "src/**"
+      - "worker/**"
+      - "wrangler.toml"
       - "public/**"
       - "package.json"
       - "index.html"
@@ -31,5 +33,7 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Check Worker JavaScript
+        run: node --check worker/index.js
       - name: Build frontend
         run: npm run build
