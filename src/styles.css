@@ -396,3 +396,41 @@ button:focus-visible,input:focus-visible,select:focus-visible{
   border:0;
   border-radius:50%;
 }
+
+/* OWN map avatar: force a true circular photo crop */
+.network-canvas .map-node .node-avatar{
+  box-sizing:border-box!important;
+  position:relative!important;
+  display:block!important;
+  width:36px!important;
+  height:36px!important;
+  min-width:36px!important;
+  min-height:36px!important;
+  flex:0 0 36px!important;
+  padding:0!important;
+  overflow:hidden!important;
+  border-radius:50%!important;
+  clip-path:circle(50% at 50% 50%)!important;
+  -webkit-clip-path:circle(50% at 50% 50%)!important;
+  isolation:isolate!important;
+}
+.network-canvas .map-node .node-avatar > img{
+  box-sizing:border-box!important;
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  width:100%!important;
+  height:100%!important;
+  min-width:100%!important;
+  min-height:100%!important;
+  max-width:none!important;
+  max-height:none!important;
+  margin:0!important;
+  padding:0!important;
+  border:0!important;
+  border-radius:50%!important;
+  object-fit:cover!important;
+  object-position:50% 50%!important;
+  clip-path:circle(50% at 50% 50%)!important;
+  -webkit-clip-path:circle(50% at 50% 50%)!important;
+}
