@@ -74,7 +74,7 @@ export default function AdminPanel({lang,onWorkspace}:Props) {
 
  return <section className="admin-panel">
   <div className="admin-panel-head"><div><div className="admin-kicker"><LockKeyhole size={13}/>{label("دسترسی مالک","OWNER ACCESS")}</div><h2>{label("مدیریت فضای کاری","Workspace management")}</h2><p>{label("ثبت، ویرایش و مدیریت افراد و ارتباطات","Create, edit and manage people, divisions and connections.")}</p></div>
-   {authenticated&&<button className="admin-logout" onClick={()=>{setAuthenticated(false);setToken("");setData({people:[],groups:[],connections:[]});onWorkspace({people:[],groups:[],connections:[]});}}><LogOut size={15}/>{label("خروج","Sign out")}</button>}
+   {authenticated&&<button className="admin-logout" onClick={()=>{setAuthenticated(false);setToken("");setData({people:[],groups:[],connections:[]});window.location.reload();}}><LogOut size={15}/>{label("خروج","Sign out")}</button>}
   </div>
   {!authenticated?<div className="admin-login"><KeyRound size={20}/><div className="admin-login-copy"><b>{label("ورود مالک","Owner sign-in")}</b><span>{label("کلید مدیریتی Worker را وارد کن.","Enter the Worker owner secret.")}</span></div><input type="password" value={token} onChange={e=>setToken(e.target.value)} placeholder={label("کلید دسترسی","Owner secret")} autoComplete="current-password"/><button className="primary-button" disabled={busy||token.length<32} onClick={login}>{busy?label("در حال بررسی...","Checking..."):label("ورود","Unlock")}</button></div>
   :<>
