@@ -1,0 +1,9 @@
+name = "own-cover"
+main = "worker/index.js"
+compatibility_date = "2026-12-09"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "own-main-db"
+database_id = "bc71925c-0e22-4714-819a-694e33893ab2"
+migrations_dir = "migrations"
