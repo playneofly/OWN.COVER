@@ -72,6 +72,8 @@ const copy = {
   }
 };
 
+type Translation = { [K in keyof typeof copy.en]: string };
+
 const people = [
   { id: "p1", name: "Alex Morgan", role: "Core member", group: "Core circle", status: "active", x: 50, y: 48, color: "#56d6a5", relation: "Trusted connection", joined: "2026-04-12" },
   { id: "p2", name: "Maya Chen", role: "Coordinator", group: "Operations", status: "active", x: 25, y: 25, color: "#8ab8ff", relation: "Collaborator", joined: "2026-05-02" },
@@ -197,7 +199,7 @@ function App() {
               <aside className="map-inspector">
                 <div className="inspector-head"><span>{t.selected}</span><MoreHorizontal size={17}/></div>
                 {chosen ? <div className="selected-profile">
-                  <div className="large-avatar" style={{"--node-color":chosen.color} as CSSProperties}>{chosen.name.split(" ").map(n=>n[0]).join("")}</div>
+                  <div className="large-avatar" style={{"--node-color":chosen.color} as CSSProperties & { "--node-color": string }}>{chosen.name.split(" ").map(n=>n[0]).join("")}</div>
                   <h3>{chosen.name}</h3><p>{chosen.role}</p>
                   <span className={"status-tag " + chosen.status}><i/>{chosen.status === "active" ? t.active : t.pending}</span>
                   <div className="profile-details"><div><small>{t.group}</small><b>{chosen.group}</b></div><div><small>{t.relationship}</small><b>{chosen.relation}</b></div><div><small>{t.joined}</small><b>{chosen.joined}</b></div></div>
@@ -208,11 +210,11 @@ function App() {
           {page === "people" && <section className="page-section">
             <PageHeading eyebrow="PERSONNEL DIRECTORY" title={t.allPersonnel} subtitle={t.noPeopleHint}/>
             <div className="list-toolbar"><div className="map-search"><Search size={16}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder={t.searchPlaceholder}/></div><button className="secondary-button"><SlidersHorizontal size={16}/>{t.filter}</button><button className="primary-button" onClick={()=>window.alert(t.comingSoon)}><Plus size={16}/>{t.addPerson}</button></div>
-            {filteredPeople.length ? <div className="people-grid">{filteredPeople.map(p=><button className="person-card" key={p.id} onClick={()=>{setSelected(p.id);setPage("network");}}><div className="person-card-top"><div className="person-avatar" style={{"--node-color":p.color} as CSSProperties}>{p.name.split(" ").map(n=>n[0]).join("")}</div><span className={"status-tag " + p.status}><i/>{p.status}</span><MoreHorizontal size={17}/></div><h3>{p.name}</h3><p>{p.role}</p><div className="person-card-foot"><span><Layers3 size={13}/>{p.group}</span><ChevronRight size={15}/></div></button>)}</div> : <EmptyState t={t} />}
+            {filteredPeople.length ? <div className="people-grid">{filteredPeople.map(p=><button className="person-card" key={p.id} onClick={()=>{setSelected(p.id);setPage("network");}}><div className="person-card-top"><div className="person-avatar" style={{"--node-color":p.color} as CSSProperties & { "--node-color": string }}>{p.name.split(" ").map(n=>n[0]).join("")}</div><span className={"status-tag " + p.status}><i/>{p.status}</span><MoreHorizontal size={17}/></div><h3>{p.name}</h3><p>{p.role}</p><div className="person-card-foot"><span><Layers3 size={13}/>{p.group}</span><ChevronRight size={15}/></div></button>)}</div> : <EmptyState t={t} />}
           </section>}
           {page === "divisions" && <section className="page-section">
             <PageHeading eyebrow="STRUCTURE" title={t.divisions} subtitle="Organize people into clear operational groups."/>
-            <div className="division-grid">{["Core circle","Operations","Strategy"].map((name,i)=><div className="division-card" key={name}><div className="division-symbol" style={{"--division-color":["#57d6a5","#8ab8ff","#c5a5ff"][i]} as CSSProperties}><Layers3 size={20}/></div><div className="division-count">{people.filter(p=>p.group===name).length.toString().padStart(2,"0")} <small>{t.members}</small></div><h3>{name}</h3><p>{i===0?"Trusted central relationships":i===1?"Coordination and support":"Planning and research"}</p><div className="division-avatars">{people.filter(p=>p.group===name).map(p=><span key={p.id} title={p.name}>{p.name.split(" ").map(n=>n[0]).join("")}</span>)}</div></div>)}</div>
+            <div className="division-grid">{["Core circle","Operations","Strategy"].map((name,i)=><div className="division-card" key={name}><div className="division-symbol" style={{"--division-color":["#57d6a5","#8ab8ff","#c5a5ff"][i]} as CSSProperties & { "--division-color": string }}><Layers3 size={20}/></div><div className="division-count">{people.filter(p=>p.group===name).length.toString().padStart(2,"0")} <small>{t.members}</small></div><h3>{name}</h3><p>{i===0?"Trusted central relationships":i===1?"Coordination and support":"Planning and research"}</p><div className="division-avatars">{people.filter(p=>p.group===name).map(p=><span key={p.id} title={p.name}>{p.name.split(" ").map(n=>n[0]).join("")}</span>)}</div></div>)}</div>
           </section>}
           {page === "activity" && <section className="page-section"><PageHeading eyebrow="AUDIT TRAIL" title={t.activity} subtitle="A chronological view of important workspace events."/><div className="activity-panel">{events.map((event,i)=><div className="activity-row" key={event.title}><div className="event-icon">{event.icon==="network"?<Network size={17}/>:event.icon==="user"?<UserRound size={17}/>:event.icon==="layers"?<Layers3 size={17}/>:<Settings size={17}/>}</div><div className="event-copy"><b>{event.title}</b><span>{event.detail}</span></div><time>{event.time}</time></div>)}</div></section>}
           {page === "settings" && <section className="page-section"><PageHeading eyebrow="SYSTEM CONFIGURATION" title={t.settings} subtitle="Manage the appearance and language of your OWN workspace."/><div className="settings-grid"><div className="settings-card"><div className="settings-card-title"><Globe2 size={18}/><div><b>{t.language}</b><small>Choose your interface language</small></div></div><div className="language-options"><button className={lang==="en"?"chosen":""} onClick={()=>setLang("en")}>English {lang==="en"&&<CheckCircle2 size={16}/>}</button><button className={lang==="fa"?"chosen":""} onClick={()=>setLang("fa")}>فارسی {lang==="fa"&&<CheckCircle2 size={16}/>}</button></div></div><div className="settings-card"><div className="settings-card-title"><ShieldCheck size={18}/><div><b>{t.privacyFirst}</b><small>{t.privateNote}</small></div></div><div className="setting-status"><span className="pulse-dot"/>{t.systemReady}</div><p className="muted-note">Owner authentication and access controls are scheduled for phase five.</p></div><div className="settings-card"><div className="settings-card-title"><SlidersHorizontal size={18}/><div><b>{t.appearance}</b><small>{t.darkMode}</small></div></div><div className="theme-preview"><span/><span/><span/><span/><b>OWN / DARK COMMAND</b></div></div></div></section>}
@@ -227,7 +229,7 @@ function App() {
 function PageHeading({eyebrow,title,subtitle}:{eyebrow:string;title:string;subtitle:string}) {
   return <div className="page-heading"><div><div className="eyebrow"><span/>{eyebrow}</div><h1>{title}</h1><p>{subtitle}</p></div><div className="heading-status"><Radio size={15}/><span>LIVE WORKSPACE</span></div></div>;
 }
-function Dashboard({t,onNavigate}:{t:typeof copy.en;onNavigate:(p:Page)=>void}) {
+function Dashboard({t,onNavigate}:{t:Translation;onNavigate:(p:Page)=>void}) {
   const metrics = [
     {label:t.totalPeople,value:"06",change:"+2.4%",icon:Users,tone:"mint"},
     {label:t.activePeople,value:"05",change:"+1.8%",icon:UserRound,tone:"blue"},
@@ -246,7 +248,7 @@ function Dashboard({t,onNavigate}:{t:typeof copy.en;onNavigate:(p:Page)=>void}) 
     <div className="demo-disclaimer"><Eye size={14}/><span>{t.demo}: dashboard metrics and profiles are illustrative preview content, not saved records.</span></div>
   </section>;
 }
-function EmptyState({t}:{t:typeof copy.en}) {
+function EmptyState({t}:{t:Translation}) {
   return <div className="empty-state"><div className="empty-state-icon"><Users size={24}/></div><h3>{t.noPeople}</h3><p>{t.noPeopleHint}</p></div>;
 }
 
