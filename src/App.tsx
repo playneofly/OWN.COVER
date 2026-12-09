@@ -146,8 +146,8 @@ function App() {
           group: p.group_name || "Unassigned",
           groupId: p.group_id || null,
           status: p.status || "active",
-          x: rawPeople.length === 1 ? 50 : 50 + 34 * Math.cos((2 * Math.PI * i) / Math.max(rawPeople.length, 1)),
-          y: rawPeople.length === 1 ? 48 : 48 + 34 * Math.sin((2 * Math.PI * i) / Math.max(rawPeople.length, 1)),
+          x: rawPeople.length === 1 ? 50 : 50 + 34 * Math.cos((2 * Math.PI * i) / rawPeople.length),
+          y: rawPeople.length === 1 ? 18 : 50 + 34 * Math.sin((2 * Math.PI * i) / rawPeople.length),
           color: palette[i % palette.length],
           relation: p.relationship_type || "—",
           joined: p.created_at || "—",
@@ -215,8 +215,8 @@ function App() {
       id: String(p.id), name: p.display_name || "Unnamed", role: p.role || "Member",
       group: data.groups.find(g => g.id === p.group_id)?.name || "Unassigned",
       groupId: p.group_id || null, status: p.status || "active",
-      x: data.people.length === 1 ? 50 : 50 + 34 * Math.cos((2 * Math.PI * i) / Math.max(data.people.length, 1)),
-      y: data.people.length === 1 ? 48 : 48 + 34 * Math.sin((2 * Math.PI * i) / Math.max(data.people.length, 1)),
+      x: data.people.length === 1 ? 50 : 50 + 34 * Math.cos((2 * Math.PI * i) / data.people.length),
+      y: data.people.length === 1 ? 18 : 50 + 34 * Math.sin((2 * Math.PI * i) / data.people.length),
       color: palette[i % palette.length], relation: p.relationship_type || "—",
       joined: p.created_at || "—", avatarUrl: p.avatar_url || null
     }));
@@ -282,10 +282,10 @@ function App() {
                 <div className="map-grid"/>
                 <div className="map-transform" style={{transform: "translate(" + offset.x + "px," + offset.y + "px) scale(" + scale + ")"}}>
                   <svg className="map-lines" viewBox="0 0 100 100" preserveAspectRatio="none">
-                    {filteredPeople.map(p => <line key={"owner-" + p.id} x1="50" y1="50" x2={p.x} y2={p.y} className="map-line owner-link"/> )}
+                    {filteredPeople.map(p => <line key={"owner-" + p.id} x1="50" y1="50" x2={p.x} y2={p.y} className="map-line owner-link" vectorEffect="non-scaling-stroke"/> )}
                     {links.map(([a,b]) => {
-                      const p1 = people.find(p => p.id === a); const p2 = people.find(p => p.id === b);
-                      return p1 && p2 ? <line key={a+b} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} className="map-line"/> : null;
+                      const p1 = filteredPeople.find(p => p.id === a); const p2 = filteredPeople.find(p => p.id === b);
+                       return p1 && p2 ? <line key={a+":"+b} x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} className="map-line person-link" vectorEffect="non-scaling-stroke"/> : null;
                     })}
                   </svg>
                   <div className="owner-map-node" style={{left:"50%",top:"50%"}}>
